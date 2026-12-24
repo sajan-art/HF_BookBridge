@@ -10,11 +10,15 @@ import {
   CheckCircle2,
   AlertCircle,
   Send,
+  MessageCircle,
 } from 'lucide-react';
 import { apiRequest, getMediaUrl } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatCurrency, getInitials } from '../lib/format.js';
-import { BookStatusBadge, TransactionStatusBadge } from '../components/StatusBadge.jsx';
+import {
+  BookStatusBadge,
+  TransactionStatusBadge,
+} from '../components/StatusBadge.jsx';
 
 export function BookDetailPage() {
   const { id } = useParams();
@@ -29,16 +33,24 @@ export function BookDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [createdTx, setCreatedTx] = useState(null);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   const loadBook = useCallback(async () => {
     setLoading(true);
     setError('');
+
     try {
       const data = await apiRequest(`/books/${id}`);
+
       setBook(data.book);
       setViewerContext(data.viewerContext);
+
       const allowed = data.book.allowedDurations || [15];
-      if (!allowed.includes(15) && allowed.includes(30)) setDuration(30);
+
+      if (!allowed.includes(15) && allowed.includes(30)) {
+        setDuration(30);
+      }
     } catch (err) {
       setError(err.message || 'Book not found.');
     } finally {
@@ -50,14 +62,20 @@ export function BookDetailPage() {
     loadBook();
   }, [loadBook, user?._id]);
 
+  // Existing borrowing request functionality
   const handleRequestBorrow = async (e) => {
     e.preventDefault();
+
     if (!user) {
-      navigate('/auth', { state: { from: `/books/${id}` } });
+      navigate('/auth', {
+        state: { from: `/books/${id}` },
+      });
       return;
     }
+
     setSubmitting(true);
     setError('');
+
     try {
       const data = await apiRequest('/transactions', {
         method: 'POST',
@@ -67,14 +85,64 @@ export function BookDetailPage() {
           message: message.trim(),
         },
       });
+
       setCreatedTx(data.transaction);
-      showToast('Borrowing request submitted! The owner has been notified.', 'success');
+
+      showToast(
+        'Borrowing request submitted! The owner has been notified.',
+        'success'
+      );
+
       await refreshNotifications();
       await loadBook();
     } catch (err) {
       setError(err.message || 'Failed to submit request.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Start or open a direct conversation with the book owner
+  const handleMessageOwner = async () => {
+    if (!user) {
+      navigate('/auth', {
+        state: { from: `/books/${id}` },
+      });
+      return;
+    }
+
+    if (!book.owner?._id) {
+      setChatError('Owner information is unavailable.');
+      return;
+    }
+
+    if (String(user._id) === String(book.owner._id)) {
+      showToast('You cannot message yourself.', 'error');
+      return;
+    }
+
+    setChatLoading(true);
+    setChatError('');
+
+    try {
+      const data = await apiRequest('/conversations/direct', {
+        method: 'POST',
+        body: {
+          participantId: book.owner._id,
+        },
+      });
+
+      if (!data.conversation?._id) {
+        throw new Error('Could not open the conversation.');
+      }
+
+      navigate(`/messages/${data.conversation._id}`);
+    } catch (err) {
+      setChatError(
+        err.message || 'Could not start conversation. Please try again.'
+      );
+    } finally {
+      setChatLoading(false);
     }
   };
 
@@ -85,8 +153,12 @@ export function BookDetailPage() {
   if (!book) {
     return (
       <div className="bb-card p-10 text-center space-y-3">
-        <h2 className="font-display text-xl font-bold text-ink">Book not found</h2>
+        <h2 className="font-display text-xl font-bold text-ink">
+          Book not found
+        </h2>
+
         <p className="text-sm text-ink-muted">{error}</p>
+
         <Link to="/" className="bb-btn-secondary inline-flex">
           Back to Explore Books
         </Link>
@@ -95,11 +167,15 @@ export function BookDetailPage() {
   }
 
   const allowedDurations =
-    Array.isArray(book.allowedDurations) && book.allowedDurations.length > 0
+    Array.isArray(book.allowedDurations) &&
+    book.allowedDurations.length > 0
       ? book.allowedDurations
       : book.maxBorrowDuration === 30
       ? [15, 30]
       : [15];
+
+  const isOwner =
+    user && String(user._id) === String(book.owner?._id);
 
   return (
     <div className="space-y-6 pb-16">
@@ -107,11 +183,12 @@ export function BookDetailPage() {
         to="/"
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-forest"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Explore Books
+        <ArrowLeft className="h-4 w-4" />
+        Back to Explore Books
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-        {/* Cover */}
+        {/* Book Cover */}
         <div className="bb-card overflow-hidden">
           <div className="relative aspect-[3/4] bg-forest-900">
             {book.coverImageUrl ? (
@@ -123,83 +200,142 @@ export function BookDetailPage() {
             ) : (
               <div className="flex h-full flex-col items-center justify-center p-8 text-center text-white">
                 <BookOpen className="h-14 w-14 text-forest-200" />
-                <p className="mt-4 font-display text-2xl font-bold">{book.title}</p>
+
+                <p className="mt-4 font-display text-2xl font-bold">
+                  {book.title}
+                </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Details & Borrow Request Form */}
+        {/* Book Details and Borrow Request */}
         <div className="space-y-5">
           <div className="bb-card p-6 space-y-4">
+            {/* Book Status */}
             <div className="flex flex-wrap items-center gap-2">
               <BookStatusBadge status={book.status} />
+
               <span className="rounded-full bg-forest-50 px-3 py-1 text-xs font-semibold text-forest">
                 {book.category}
               </span>
+
               <span className="rounded-full bg-cream-dark px-3 py-1 text-xs font-semibold text-ink-muted">
                 Condition: {book.condition}
               </span>
             </div>
 
+            {/* Title and Author */}
             <div>
-              <h1 className="font-display text-3xl font-bold text-ink">{book.title}</h1>
-              <p className="mt-1 text-base font-medium text-ink-muted">by {book.author}</p>
+              <h1 className="font-display text-3xl font-bold text-ink">
+                {book.title}
+              </h1>
+
+              <p className="mt-1 text-base font-medium text-ink-muted">
+                by {book.author}
+              </p>
             </div>
 
-            <p className="text-sm leading-relaxed text-ink-muted">{book.description}</p>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              {book.description}
+            </p>
 
+            {/* Book Information */}
             <div className="grid gap-3 pt-2 sm:grid-cols-3">
               <div className="rounded-xl border border-cream-border bg-cream/50 p-3">
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-ink-subtle">
-                  <MapPin className="h-3.5 w-3.5 text-forest-500" /> Location
+                  <MapPin className="h-3.5 w-3.5 text-forest-500" />
+                  Location
                 </span>
-                <p className="mt-1 text-sm font-bold text-ink">{book.location}</p>
+
+                <p className="mt-1 text-sm font-bold text-ink">
+                  {book.location}
+                </p>
               </div>
+
               <div className="rounded-xl border border-cream-border bg-cream/50 p-3">
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-ink-subtle">
-                  <Clock className="h-3.5 w-3.5 text-forest-500" /> Duration
+                  <Clock className="h-3.5 w-3.5 text-forest-500" />
+                  Duration
                 </span>
+
                 <p className="mt-1 text-sm font-bold text-ink">
                   {allowedDurations.join(' or ')} days
                 </p>
               </div>
+
               <div className="rounded-xl border border-cream-border bg-cream/50 p-3">
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-ink-subtle">
-                  <Shield className="h-3.5 w-3.5 text-forest-500" /> Refundable Deposit
+                  <Shield className="h-3.5 w-3.5 text-forest-500" />
+                  Refundable Deposit
                 </span>
+
                 <p className="mt-1 text-sm font-bold text-ink">
                   {formatCurrency(book.securityDeposit)}
                 </p>
               </div>
             </div>
 
-            {/* Owner box */}
-            <div className="flex items-center gap-3 rounded-2xl border border-cream-border bg-cream/35 p-3.5">
-              {book.owner?.avatarUrl ? (
-                <img
-                  src={book.owner.avatarUrl}
-                  alt={book.owner.name}
-                  className="h-11 w-11 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-forest font-bold text-white">
-                  {getInitials(book.owner?.name)}
+            {/* Owner Information and Direct Messaging */}
+            <div className="rounded-2xl border border-cream-border bg-cream/35 p-3.5">
+              <div className="flex items-center gap-3">
+                {book.owner?.avatarUrl ? (
+                  <img
+                    src={book.owner.avatarUrl}
+                    alt={book.owner.name}
+                    className="h-11 w-11 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-forest font-bold text-white">
+                    {getInitials(book.owner?.name)}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
+                    Listed by
+                  </p>
+
+                  <p className="text-sm font-bold text-ink">
+                    {book.owner?.name}
+                  </p>
+
+                  <p className="text-xs text-ink-muted">
+                    {book.owner?.location}
+                  </p>
+                </div>
+              </div>
+
+              {!isOwner && (
+                <div className="mt-3">
+                  {chatError && (
+                    <p className="mb-2 text-xs text-red-600">
+                      {chatError}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleMessageOwner}
+                    disabled={chatLoading}
+                    className="bb-btn-secondary w-full justify-center"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+
+                    {chatLoading
+                      ? 'Opening Chat...'
+                      : 'Message Owner'}
+                  </button>
                 </div>
               )}
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
-                  Listed by
-                </p>
-                <p className="text-sm font-bold text-ink">{book.owner?.name}</p>
-                <p className="text-xs text-ink-muted">{book.owner?.location}</p>
-              </div>
             </div>
           </div>
 
           {/* Request to Borrow Card */}
           <div className="bb-card p-6">
-            <h2 className="font-display text-xl font-bold text-ink">Request to Borrow</h2>
+            <h2 className="font-display text-xl font-bold text-ink">
+              Request to Borrow
+            </h2>
 
             {createdTx && (
               <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
@@ -207,16 +343,22 @@ export function BookDetailPage() {
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   Request Submitted Successfully!
                 </div>
+
                 <p className="text-xs text-emerald-800">
                   Your {createdTx.requestedDurationDays}-day request is now{' '}
-                  <strong>Pending Approval</strong>. Track status updates and handover verification
-                  in your Borrower Dashboard.
+                  <strong>Pending Approval</strong>. Track status updates and
+                  handover verification in your Borrower Dashboard.
                 </p>
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Link to="/borrower" className="bb-btn-primary text-xs">
                     Open Borrower Dashboard
                   </Link>
-                  <Link to={`/transactions/${createdTx._id}`} className="bb-btn-secondary text-xs">
+
+                  <Link
+                    to={`/transactions/${createdTx._id}`}
+                    className="bb-btn-secondary text-xs"
+                  >
                     View Transaction Timeline
                   </Link>
                 </div>
@@ -226,9 +368,11 @@ export function BookDetailPage() {
             {!user ? (
               <div className="mt-4 space-y-3 rounded-2xl border border-cream-border bg-cream/50 p-4">
                 <p className="text-sm text-ink-muted">
-                  Please sign in as a borrower (or use the <strong>Demo Student</strong> account)
-                  to submit a borrowing request.
+                  Please sign in as a borrower (or use the{' '}
+                  <strong>Demo Student</strong> account) to submit a
+                  borrowing request.
                 </p>
+
                 <Link to="/auth" className="bb-btn-primary">
                   Sign In to Request This Book
                 </Link>
@@ -236,9 +380,15 @@ export function BookDetailPage() {
             ) : viewerContext?.activeTransaction ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest/20 bg-forest-50/60 p-4">
                 <div className="space-y-1">
-                  <p className="text-sm font-bold text-ink">You have an active transaction</p>
-                  <TransactionStatusBadge status={viewerContext.activeTransaction.status} />
+                  <p className="text-sm font-bold text-ink">
+                    You have an active transaction
+                  </p>
+
+                  <TransactionStatusBadge
+                    status={viewerContext.activeTransaction.status}
+                  />
                 </div>
+
                 <div className="flex gap-2">
                   <Link
                     to={`/transactions/${viewerContext.activeTransaction._id}`}
@@ -246,7 +396,11 @@ export function BookDetailPage() {
                   >
                     Open Transaction
                   </Link>
-                  <Link to="/borrower" className="bb-btn-secondary text-xs">
+
+                  <Link
+                    to="/borrower"
+                    className="bb-btn-secondary text-xs"
+                  >
                     Borrower Dashboard
                   </Link>
                 </div>
@@ -254,22 +408,36 @@ export function BookDetailPage() {
             ) : !viewerContext?.canRequestBorrow ? (
               <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+
                 <div>
-                  <p className="font-semibold">{viewerContext?.cannotRequestReason}</p>
+                  <p className="font-semibold">
+                    {viewerContext?.cannotRequestReason}
+                  </p>
+
                   {viewerContext?.isOwner && (
-                    <Link to="/owner" className="mt-2 inline-block text-xs font-bold underline">
+                    <Link
+                      to="/owner"
+                      className="mt-2 inline-block text-xs font-bold underline"
+                    >
                       Manage this book in Owner Dashboard
                     </Link>
                   )}
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleRequestBorrow} className="mt-4 space-y-4">
+              <form
+                onSubmit={handleRequestBorrow}
+                className="mt-4 space-y-4"
+              >
                 <div>
-                  <label className="bb-label">Select Borrowing Duration</label>
+                  <label className="bb-label">
+                    Select Borrowing Duration
+                  </label>
+
                   <div className="grid grid-cols-2 gap-3 max-w-sm">
                     {[15, 30].map((d) => {
                       const supported = allowedDurations.includes(d);
+
                       return (
                         <button
                           key={d}
@@ -292,7 +460,10 @@ export function BookDetailPage() {
                 </div>
 
                 <div>
-                  <label className="bb-label">Optional Message to Owner</label>
+                  <label className="bb-label">
+                    Optional Message to Owner
+                  </label>
+
                   <textarea
                     rows={3}
                     maxLength={500}
@@ -309,9 +480,16 @@ export function BookDetailPage() {
                   </div>
                 )}
 
-                <button type="submit" disabled={submitting} className="bb-btn-primary">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="bb-btn-primary"
+                >
                   <Send className="h-4 w-4" />
-                  {submitting ? 'Submitting Request...' : 'Request to Borrow'}
+
+                  {submitting
+                    ? 'Submitting Request...'
+                    : 'Request to Borrow'}
                 </button>
               </form>
             )}

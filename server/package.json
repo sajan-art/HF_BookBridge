@@ -1,3 +1,4 @@
+
 {
   "name": "book-bridge-server",
   "version": "1.0.0",
@@ -7,7 +8,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed": "node src/seed/seedCli.js",
-    "test": "node --test tests/borrowing.test.js"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -21,6 +22,7 @@
     "mongoose": "^8.9.5",
     "multer": "^1.4.5-lts.1",
     "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4",
     "zod": "^3.24.1"
   }
 }

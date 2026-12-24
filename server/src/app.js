@@ -1,3 +1,4 @@
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,12 +7,16 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { ZodError } from 'zod';
+
 import { env } from './config/env.js';
 import { getDbStatus } from './config/db.js';
+
 import authRoutes from './routes/authRoutes.js';
 import bookRoutes from './routes/bookRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import conversationRoutes from './routes/conversationRoutes.js';
+
 import { AppError } from './utils/errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +37,10 @@ export function createApp() {
         if (!origin || env.clientOrigins.includes(origin) || !env.isProd) {
           return cb(null, true);
         }
-        return cb(new AppError(403, 'Origin not allowed by CORS.', 'CORS_FORBIDDEN'));
+
+        return cb(
+          new AppError(403, 'Origin not allowed by CORS.', 'CORS_FORBIDDEN')
+        );
       },
       credentials: true,
     })
@@ -47,14 +55,17 @@ export function createApp() {
     standardHeaders: true,
     legacyHeaders: false,
   });
+
   app.use('/api', limiter);
 
   // Serve uploaded cover images and seeded SVG covers.
   fs.mkdirSync(env.uploadsDir, { recursive: true });
   fs.mkdirSync(env.coversDir, { recursive: true });
+
   app.use('/uploads', express.static(env.uploadsDir));
   app.use('/covers', express.static(env.coversDir));
 
+  // API health check.
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
@@ -66,24 +77,34 @@ export function createApp() {
     });
   });
 
+  // API routes.
   app.use('/api/auth', authRoutes);
   app.use('/api/books', bookRoutes);
   app.use('/api/transactions', transactionRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/conversations', conversationRoutes);
 
   // Serve built React app in production if present.
   const clientDist = path.resolve(__dirname, '../../client/dist');
+
   if (fs.existsSync(clientDist)) {
     app.use(express.static(clientDist));
-    app.get(/^(?!\/api\/|\/uploads\/|\/covers\/).*/, (_req, res) => {
-      res.sendFile(path.join(clientDist, 'index.html'));
-    });
+
+    app.get(
+      /^(?!\/api\/|\/uploads\/|\/covers\/).*/,
+      (_req, res) => {
+        res.sendFile(path.join(clientDist, 'index.html'));
+      }
+    );
   }
 
   // 404 for unknown API routes.
   app.use('/api', (_req, res) => {
     res.status(404).json({
-      error: { code: 'NOT_FOUND', message: 'API endpoint not found.' },
+      error: {
+        code: 'NOT_FOUND',
+        message: 'API endpoint not found.',
+      },
     });
   });
 
@@ -101,7 +122,10 @@ export function createApp() {
 
     if (err?.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({
-        error: { code: 'FILE_TOO_LARGE', message: 'Cover image must be 5 MB or smaller.' },
+        error: {
+          code: 'FILE_TOO_LARGE',
+          message: 'Cover image must be 5 MB or smaller.',
+        },
       });
     }
 
@@ -116,10 +140,13 @@ export function createApp() {
     }
 
     console.error('[BookBridge API Error]', err);
+
     return res.status(500).json({
       error: {
         code: 'INTERNAL_ERROR',
-        message: env.isProd ? 'Something went wrong.' : err.message || 'Internal server error.',
+        message: env.isProd
+          ? 'Something went wrong.'
+          : err.message || 'Internal server error.',
       },
     });
   });

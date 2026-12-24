@@ -1,16 +1,15 @@
+
 const TOKEN_KEY = 'bookbridge_auth_token';
 
 // Use Render backend in production.
 // Use the Vite proxy automatically during local development.
-const API_BASE_URL = (
+export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || ''
 ).replace(/\/$/, '');
 
-// Convert backend image paths into full URLs.
 export function getMediaUrl(path) {
   if (!path) return '';
 
-  // Keep external URLs and local preview URLs unchanged.
   if (
     path.startsWith('http://') ||
     path.startsWith('https://') ||
@@ -80,7 +79,6 @@ export async function apiRequest(
   });
 
   const text = await res.text();
-
   let data = null;
 
   try {

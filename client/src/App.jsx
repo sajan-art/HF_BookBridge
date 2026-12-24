@@ -1,16 +1,17 @@
-
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { Navbar } from './components/Navbar.jsx';
+
 import { ExplorePage } from './pages/ExplorePage.jsx';
 import { BookDetailPage } from './pages/BookDetailPage.jsx';
 import { AuthPage } from './pages/AuthPage.jsx';
 import { OwnerDashboardPage } from './pages/OwnerDashboardPage.jsx';
 import { BorrowerDashboardPage } from './pages/BorrowerDashboardPage.jsx';
 import { TransactionDetailPage } from './pages/TransactionDetailPage.jsx';
+import { MessagesPage } from './pages/MessagesPage.jsx';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -54,6 +55,7 @@ function ToastBanner() {
         }`}
       >
         <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+
         <span className="flex-1">{toast.message}</span>
 
         <button
@@ -108,11 +110,30 @@ function AppShell() {
             }
           />
 
+          {/* Direct messaging */}
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Individual conversation */}
+          <Route
+            path="/messages/:id"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
+            }
+          />
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
 
-      {/* Clean Footer */}
       <footer className="border-t border-cream-border/70 bg-cream/80 py-6">
         <div className="mx-auto max-w-7xl px-4 text-xs text-ink-subtle sm:px-6 lg:px-8">
           <span className="font-semibold text-ink-muted">
