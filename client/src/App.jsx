@@ -149,7 +149,7 @@ function AppShell() {
 
 export default function App() {
   return (
-    <BrowserRouter basename="/Book-Bridge">
+    <BrowserRouter basename="/HF_BookBridge">
       <AuthProvider>
         <AppShell />
       </AuthProvider>
