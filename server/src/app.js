@@ -58,11 +58,8 @@ export function createApp() {
 
   app.use('/api', limiter);
 
-  // Serve uploaded cover images and seeded SVG covers.
-  fs.mkdirSync(env.uploadsDir, { recursive: true });
+  // Serve seeded SVG covers.
   fs.mkdirSync(env.coversDir, { recursive: true });
-
-  app.use('/uploads', express.static(env.uploadsDir));
   app.use('/covers', express.static(env.coversDir));
 
   // API health check.
@@ -71,6 +68,11 @@ export function createApp() {
       ok: true,
       service: 'book-bridge-api',
       db: getDbStatus(),
+      cloudinaryConfigured: Boolean(
+        env.cloudinaryCloudName &&
+          env.cloudinaryApiKey &&
+          env.cloudinaryApiSecret
+      ),
       smsConfigured: env.smsConfigured,
       verificationTtlMinutes: env.verificationTtlMinutes,
       timestamp: new Date().toISOString(),

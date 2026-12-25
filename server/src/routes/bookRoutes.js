@@ -1,3 +1,4 @@
+
 import express from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -5,6 +6,7 @@ import { Book, BOOK_CATEGORIES, BOOK_CONDITIONS } from '../models/Book.js';
 import { BorrowTransaction, ACTIVE_BORROWER_STATUSES } from '../models/BorrowTransaction.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
+import { uploadBookCover } from '../services/imageUploadService.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = express.Router();
@@ -42,9 +44,15 @@ const updateBookSchema = z.object({
 
 function sanitizeCoverUrl(url) {
   if (!url) return '';
-  if (url.startsWith('/uploads/') || url.startsWith('/covers/') || /^https?:\/\//i.test(url)) {
+
+  if (
+    url.startsWith('/uploads/') ||
+    url.startsWith('/covers/') ||
+    /^https?:\/\//i.test(url)
+  ) {
     return url;
   }
+
   return '';
 }
 
@@ -52,17 +60,31 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// GET all books
 router.get(
   '/',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const { q = '', category = '', location = '', status = '', mine = '', sort = 'newest' } = req.query;
+    const {
+      q = '',
+      category = '',
+      location = '',
+      status = '',
+      mine = '',
+      sort = 'newest',
+    } = req.query;
+
     const filter = {};
 
     if (mine === 'true') {
       if (!req.user) {
-        throw new AppError(401, 'Authentication required to view your listed books.', 'AUTH_REQUIRED');
+        throw new AppError(
+          401,
+          'Authentication required to view your listed books.',
+          'AUTH_REQUIRED'
+        );
       }
+
       filter.owner = req.user._id;
     }
 
@@ -71,7 +93,10 @@ router.get(
     }
 
     if (location && location !== 'All') {
-      filter.location = new RegExp(escapeRegex(String(location).trim()), 'i');
+      filter.location = new RegExp(
+        escapeRegex(String(location).trim()),
+        'i'
+      );
     }
 
     if (status && status !== 'All') {
@@ -79,15 +104,28 @@ router.get(
     }
 
     const search = String(q || '').trim();
+
     if (search) {
       const re = new RegExp(escapeRegex(search), 'i');
-      filter.$or = [{ title: re }, { author: re }, { description: re }, { location: re }, { category: re }];
+
+      filter.$or = [
+        { title: re },
+        { author: re },
+        { description: re },
+        { location: re },
+        { category: re },
+      ];
     }
 
     let sortObj = { createdAt: -1 };
+
     if (sort === 'title') sortObj = { title: 1 };
-    if (sort === 'deposit_asc') sortObj = { securityDeposit: 1, createdAt: -1 };
-    if (sort === 'available_first') sortObj = { status: 1, createdAt: -1 };
+    if (sort === 'deposit_asc') {
+      sortObj = { securityDeposit: 1, createdAt: -1 };
+    }
+    if (sort === 'available_first') {
+      sortObj = { status: 1, createdAt: -1 };
+    }
 
     const [books, categories, locations] = await Promise.all([
       Book.find(filter)
@@ -110,6 +148,7 @@ router.get(
   })
 );
 
+// GET one book
 router.get(
   '/:id',
   optionalAuth,
@@ -122,6 +161,7 @@ router.get(
       'owner',
       'name avatarUrl location role bio'
     );
+
     if (!book) {
       throw new AppError(404, 'Book not found.', 'BOOK_NOT_FOUND');
     }
@@ -134,14 +174,19 @@ router.get(
     };
 
     if (req.user) {
-      const isOwner = String(book.owner?._id ?? book.owner) === String(req.user._id);
+      const isOwner =
+        String(book.owner?._id ?? book.owner) === String(req.user._id);
+
       const existingActive = await BorrowTransaction.findOne({
         book: book._id,
         borrower: req.user._id,
         status: { $in: ACTIVE_BORROWER_STATUSES },
-      }).select('_id status requestedDurationDays expectedReturnDate requestDate');
+      }).select(
+        '_id status requestedDurationDays expectedReturnDate requestDate'
+      );
 
       viewerContext.isOwner = isOwner;
+
       viewerContext.activeTransaction = existingActive
         ? {
             _id: String(existingActive._id),
@@ -153,16 +198,18 @@ router.get(
         : null;
 
       if (isOwner) {
-        viewerContext.cannotRequestReason = 'You own this book and cannot borrow it.';
+        viewerContext.cannotRequestReason =
+          'You own this book and cannot borrow it.';
       } else if (existingActive) {
-        viewerContext.cannotRequestReason = 'You already have an active request or borrowing for this book.';
+        viewerContext.cannotRequestReason =
+          'You already have an active request or borrowing for this book.';
       } else if (book.status !== 'available') {
         viewerContext.cannotRequestReason =
           book.status === 'reserved'
             ? 'This book is currently reserved for another borrower.'
             : book.status === 'borrowed'
-            ? 'This book is currently borrowed.'
-            : 'This book is currently unavailable.';
+              ? 'This book is currently borrowed.'
+              : 'This book is currently unavailable.';
       } else {
         viewerContext.canRequestBorrow = true;
       }
@@ -174,16 +221,19 @@ router.get(
   })
 );
 
+// CREATE book with Cloudinary cover upload
 router.post(
   '/',
   requireAuth,
   uploadCover.single('coverImage'),
   asyncHandler(async (req, res) => {
     const parsed = createBookSchema.parse(req.body);
+
     const maxBorrowDuration = Number(parsed.maxBorrowDuration);
     const allowedDurations = maxBorrowDuration === 30 ? [15, 30] : [15];
+
     const coverImageUrl = req.file
-      ? `/uploads/${req.file.filename}`
+      ? await uploadBookCover(req.file)
       : sanitizeCoverUrl(parsed.coverImageUrl);
 
     const book = await Book.create({
@@ -203,10 +253,12 @@ router.post(
     });
 
     await book.populate('owner', 'name avatarUrl location role');
+
     res.status(201).json({ book });
   })
 );
 
+// UPDATE book with Cloudinary cover upload
 router.patch(
   '/:id',
   requireAuth,
@@ -217,40 +269,61 @@ router.patch(
     }
 
     const book = await Book.findById(req.params.id);
+
     if (!book) {
       throw new AppError(404, 'Book not found.', 'BOOK_NOT_FOUND');
     }
+
     if (String(book.owner) !== String(req.user._id)) {
-      throw new AppError(403, 'Only the owner can update this book listing.', 'OWNER_ONLY');
+      throw new AppError(
+        403,
+        'Only the owner can update this book listing.',
+        'OWNER_ONLY'
+      );
     }
 
     const parsed = updateBookSchema.parse(req.body);
     const updates = {};
 
-    for (const field of ['title', 'author', 'category', 'description', 'condition', 'location', 'securityDeposit']) {
-      if (parsed[field] !== undefined) updates[field] = parsed[field];
+    for (const field of [
+      'title',
+      'author',
+      'category',
+      'description',
+      'condition',
+      'location',
+      'securityDeposit',
+    ]) {
+      if (parsed[field] !== undefined) {
+        updates[field] = parsed[field];
+      }
     }
 
     if (parsed.maxBorrowDuration !== undefined) {
       const dur = Number(parsed.maxBorrowDuration);
+
       updates.maxBorrowDuration = dur;
       updates.allowedDurations = dur === 30 ? [15, 30] : [15];
     }
 
     if (req.file) {
-      updates.coverImageUrl = `/uploads/${req.file.filename}`;
+      updates.coverImageUrl = await uploadBookCover(req.file);
     } else if (parsed.coverImageUrl !== undefined) {
       updates.coverImageUrl = sanitizeCoverUrl(parsed.coverImageUrl);
     }
 
     if (parsed.availabilityToggle) {
-      if (book.activeTransactionId || ['reserved', 'borrowed'].includes(book.status)) {
+      if (
+        book.activeTransactionId ||
+        ['reserved', 'borrowed'].includes(book.status)
+      ) {
         throw new AppError(
           409,
           'Cannot manually change availability while this book has an active reservation or borrowing.',
           'BOOK_LOCKED'
         );
       }
+
       updates.status = parsed.availabilityToggle;
     }
 
@@ -264,6 +337,7 @@ router.patch(
   })
 );
 
+// DELETE book
 router.delete(
   '/:id',
   requireAuth,
@@ -273,13 +347,23 @@ router.delete(
     }
 
     const book = await Book.findById(req.params.id);
+
     if (!book) {
       throw new AppError(404, 'Book not found.', 'BOOK_NOT_FOUND');
     }
+
     if (String(book.owner) !== String(req.user._id)) {
-      throw new AppError(403, 'Only the owner can delete this book listing.', 'OWNER_ONLY');
+      throw new AppError(
+        403,
+        'Only the owner can delete this book listing.',
+        'OWNER_ONLY'
+      );
     }
-    if (book.activeTransactionId || ['reserved', 'borrowed'].includes(book.status)) {
+
+    if (
+      book.activeTransactionId ||
+      ['reserved', 'borrowed'].includes(book.status)
+    ) {
       throw new AppError(
         409,
         'Cannot delete a book with an active reservation or loan.',
@@ -288,7 +372,11 @@ router.delete(
     }
 
     await Book.deleteOne({ _id: book._id });
-    res.json({ deleted: true, id: String(book._id) });
+
+    res.json({
+      deleted: true,
+      id: String(book._id),
+    });
   })
 );
 

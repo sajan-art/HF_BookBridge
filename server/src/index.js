@@ -39,10 +39,36 @@ async function bootstrap() {
   const app = createApp();
   const server = createServer(app);
 
-  // 4. Initialize Socket.IO.
+  // 4. Initialize Socket.IO with CORS support.
   const io = new Server(server, {
     cors: {
-      origin: env.clientOrigins,
+      origin: (origin, callback) => {
+        // Allow requests without an Origin header.
+        if (!origin) {
+          return callback(null, true);
+        }
+
+        const allowed =
+          // Allow localhost on any port.
+          /^https?:\/\/localhost(?::\d+)?$/i.test(origin) ||
+
+          // Allow 127.0.0.1 on any port.
+          /^https?:\/\/127\.0\.0\.1(?::\d+)?$/i.test(origin) ||
+
+          // Allow all Vercel deployment subdomains.
+          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+
+          // Allow explicitly configured client origins.
+          env.clientOrigins.includes(origin);
+
+        if (allowed) {
+          return callback(null, true);
+        }
+
+        console.warn(`[BookBridge] CORS blocked origin: ${origin}`);
+
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     },
   });

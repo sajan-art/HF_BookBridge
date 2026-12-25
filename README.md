@@ -25,6 +25,16 @@ Book Bridge aims to reduce the financial burden of purchasing books by allowing 
 - **Authentication:** Firebase Authentication
 - **Additional Tools:** Git, GitHub, Cloudinary, Socket.IO
 
+## Cover Image Storage
+
+Book cover uploads are stored in Cloudinary. Configure `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the backend environment
+(for local development, `server/.env`; for Render, the service's environment
+settings). The returned Cloudinary URL is saved in each book's `coverImageUrl`.
+
+Previously uploaded `/uploads/...` images must be uploaded again if their files
+were lost from the backend's local filesystem.
+
 ## Project Information
 
 - **Project Name:** Book Bridge

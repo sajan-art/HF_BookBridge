@@ -25,6 +25,9 @@ export const env = {
   isProd,
   isTest: nodeEnv === 'test',
   mongodbUri: (process.env.MONGODB_URI || '').trim(),
+  cloudinaryCloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+  cloudinaryApiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
+  cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
   usePersistentMemoryDb: process.env.USE_PERSISTENT_MEMORY_DB === 'true',
   jwtSecret: getSecret('JWT_SECRET', 'book-bridge-dev-jwt-secret-change-in-production-2026'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
@@ -41,6 +44,5 @@ export const env = {
     .filter(Boolean),
   smsConfigured: Boolean(process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'none'),
   autoSeedDemo: process.env.AUTO_SEED_DEMO !== 'false',
-  uploadsDir: path.resolve(__dirname, '../../uploads'),
   coversDir: path.resolve(__dirname, '../../public/covers'),
 };
