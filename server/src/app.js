@@ -16,6 +16,7 @@ import bookRoutes from './routes/bookRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import conversationRoutes from './routes/conversationRoutes.js';
+import recommendationRoutes from './routes/recommendationRoutes.js';
 
 import { AppError } from './utils/errors.js';
 
@@ -85,6 +86,7 @@ export function createApp() {
   app.use('/api/transactions', transactionRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/conversations', conversationRoutes);
+  app.use('/api/recommendations', recommendationRoutes);
 
   // Serve built React app in production if present.
   const clientDist = path.resolve(__dirname, '../../client/dist');

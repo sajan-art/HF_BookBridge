@@ -13,6 +13,7 @@ import {
   CheckCheck,
   User as UserIcon,
   MessageCircle,
+  Sparkles,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext.jsx';
@@ -89,6 +90,11 @@ export function Navbar() {
           <Link to="/" className={navLinkClass('/')}>
             <Compass className="h-4 w-4" />
             Explore Books
+          </Link>
+
+          <Link to="/for-you" className={navLinkClass('/for-you')}>
+            <Sparkles className="h-4 w-4" />
+            For You
           </Link>
 
           {user && (
@@ -258,6 +264,11 @@ export function Navbar() {
           <Link to="/" className={`${navLinkClass('/')} w-full`}>
             <Compass className="h-4 w-4" />
             Explore Books
+          </Link>
+
+          <Link to="/for-you" className={`${navLinkClass('/for-you')} w-full`}>
+            <Sparkles className="h-4 w-4" />
+            For You
           </Link>
 
           {user ? (

@@ -35,6 +35,20 @@ settings). The returned Cloudinary URL is saved in each book's `coverImageUrl`.
 Previously uploaded `/uploads/...` images must be uploaded again if their files
 were lost from the backend's local filesystem.
 
+## Book Recommendations
+
+The `/for-you` page uses TensorFlow.js content-based similarity over book
+category, title, author, description, condition, location, and security deposit.
+Recommendations combine that similarity with recent views and actual borrowing
+history; trending books use a rolling seven-day window. Anonymous browsing uses
+a browser-local guest ID, and view events expire after 180 days.
+
+The API is available at `/api/recommendations/for-you`,
+`/api/recommendations/:bookId`, `/api/recommendations/trending`,
+`/api/recommendations/recently-viewed`, and `/api/recommendations/track`.
+The current app has no cart, wishlist, purchase, or rating flows, so those
+signals are not fabricated or used by the recommender.
+
 ## Project Information
 
 - **Project Name:** Book Bridge

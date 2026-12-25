@@ -205,6 +205,7 @@ borrowTransactionSchema.index(
 borrowTransactionSchema.index({ owner: 1, status: 1, createdAt: -1 });
 borrowTransactionSchema.index({ borrower: 1, status: 1, createdAt: -1 });
 borrowTransactionSchema.index({ status: 1, expectedReturnDate: 1 });
+borrowTransactionSchema.index({ status: 1, createdAt: -1, book: 1 });
 
 export const BorrowTransaction =
   mongoose.models.BorrowTransaction ||

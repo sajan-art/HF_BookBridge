@@ -12,7 +12,7 @@ import {
   Send,
   MessageCircle,
 } from 'lucide-react';
-import { apiRequest, getMediaUrl } from '../lib/api.js';
+import { apiRequest, getGuestId, getMediaUrl } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatCurrency, getInitials } from '../lib/format.js';
 import {
@@ -22,7 +22,7 @@ import {
 
 export function BookDetailPage() {
   const { id } = useParams();
-  const { user, showToast, refreshNotifications } = useAuth();
+  const { user, loading: authLoading, showToast, refreshNotifications } = useAuth();
   const navigate = useNavigate();
 
   const [book, setBook] = useState(null);
@@ -61,6 +61,20 @@ export function BookDetailPage() {
   useEffect(() => {
     loadBook();
   }, [loadBook, user?._id]);
+
+  useEffect(() => {
+    if (authLoading || !book || String(book._id) !== id) return;
+
+    const guestId = user ? '' : getGuestId();
+    if (!user && !guestId) return;
+
+    apiRequest('/recommendations/track', {
+      method: 'POST',
+      body: { bookId: id, event: 'view', ...(guestId ? { guestId } : {}) },
+    }).catch((err) => {
+      console.warn('Could not record book view for recommendations:', err.message);
+    });
+  }, [authLoading, book?._id, id, user?._id]);
 
   // Existing borrowing request functionality
   const handleRequestBorrow = async (e) => {

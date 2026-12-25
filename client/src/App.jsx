@@ -12,6 +12,7 @@ import { OwnerDashboardPage } from './pages/OwnerDashboardPage.jsx';
 import { BorrowerDashboardPage } from './pages/BorrowerDashboardPage.jsx';
 import { TransactionDetailPage } from './pages/TransactionDetailPage.jsx';
 import { MessagesPage } from './pages/MessagesPage.jsx';
+import { ForYouPage } from './pages/ForYouPage.jsx';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -78,6 +79,8 @@ function AppShell() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6 lg:px-8">
         <Routes>
           <Route path="/" element={<ExplorePage />} />
+
+          <Route path="/for-you" element={<ForYouPage />} />
 
           <Route path="/books/:id" element={<BookDetailPage />} />
 

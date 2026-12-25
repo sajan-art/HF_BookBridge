@@ -1,5 +1,6 @@
 
 const TOKEN_KEY = 'bookbridge_auth_token';
+const GUEST_ID_KEY = 'bookbridge_guest_id';
 
 // Use Render backend in production.
 // Use the Vite proxy automatically during local development.
@@ -25,6 +26,19 @@ export function getMediaUrl(path) {
 export function getStoredToken() {
   try {
     return localStorage.getItem(TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getGuestId() {
+  try {
+    let guestId = localStorage.getItem(GUEST_ID_KEY);
+    if (!guestId) {
+      guestId = globalThis.crypto?.randomUUID?.() || '';
+      if (guestId) localStorage.setItem(GUEST_ID_KEY, guestId);
+    }
+    return guestId;
   } catch {
     return '';
   }

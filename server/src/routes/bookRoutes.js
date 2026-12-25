@@ -7,6 +7,7 @@ import { BorrowTransaction, ACTIVE_BORROWER_STATUSES } from '../models/BorrowTra
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
 import { uploadBookCover } from '../services/imageUploadService.js';
+import { invalidateBookRecommendationCache } from '../services/recommendationService.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = express.Router();
@@ -252,6 +253,7 @@ router.post(
       activeTransactionId: null,
     });
 
+    invalidateBookRecommendationCache();
     await book.populate('owner', 'name avatarUrl location role');
 
     res.status(201).json({ book });
@@ -333,6 +335,7 @@ router.patch(
       { new: true, runValidators: true }
     ).populate('owner', 'name avatarUrl location role');
 
+    invalidateBookRecommendationCache();
     res.json({ book: updated });
   })
 );
@@ -372,6 +375,7 @@ router.delete(
     }
 
     await Book.deleteOne({ _id: book._id });
+    invalidateBookRecommendationCache();
 
     res.json({
       deleted: true,

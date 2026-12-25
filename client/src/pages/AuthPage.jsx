@@ -23,11 +23,13 @@ export function AuthPage() {
 
   useEffect(() => {
     if (user) {
-      navigate(user.role === 'owner' ? '/owner' : '/borrower', {
-        replace: true,
-      });
+      navigate(
+        location.state?.from ||
+          (user.role === 'owner' ? '/owner' : '/borrower'),
+        { replace: true }
+      );
     }
-  }, [user, navigate]);
+  }, [user, navigate, location.state?.from]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
